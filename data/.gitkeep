@@ -1,0 +1,6 @@
+# Este directorio contiene los archivos CSV de datos
+# Los archivos CSV se excluyen del repositorio por contener información sensible
+# Colocar aquí:
+# - data_item_descriptores.csv
+# - data_item_quantiles.csv
+

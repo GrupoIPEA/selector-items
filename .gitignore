@@ -1,0 +1,80 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Entorno virtual
+venv/
+venv_backup/
+env/
+ENV/
+.venv
+
+# Base de datos SQLite
+*.db
+*.sqlite
+*.sqlite3
+items.db
+
+# Archivos CSV de datos (contienen información sensible/propietaria)
+data/*.csv
+data/data_item_*.csv
+
+# Archivos de configuración con datos sensibles
+.env
+.env.local
+.env.*.local
+config.local.py
+
+# Logs
+*.log
+logs/
+*.log.*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+
+# Sistema Operativo
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Docker - mantener .dockerignore pero excluir volúmenes
+docker-compose.override.yml
+
+# Archivos temporales
+*.tmp
+*.temp
+*.bak
+*.backup
+*~
+
+# Archivos de exportación generados
+*.xlsx
+*.xls
+exports/
+
+# Archivos de pruebas
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+

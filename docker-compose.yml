@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  item-manager:
+    build: .
+    container_name: item-manager-app
+    ports:
+      - "5000:5000"
+    volumes:
+      # Montar el directorio de datos para que los CSV estén disponibles
+      - ./data:/app/data:ro
+      # Montar la base de datos para persistir los cambios
+      - ./items.db:/app/items.db
+      # Montar archivos estáticos y templates para desarrollo
+      - ./static:/app/static
+      - ./templates:/app/templates
+      # Montar el código fuente para desarrollo (hot-reload)
+      - ./app.py:/app/app.py
+      - ./utils:/app/utils
+      - ./config.py:/app/config.py
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+    restart: unless-stopped
+

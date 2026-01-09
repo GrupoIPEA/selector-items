@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Selector de Items</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.css">
+    <style>
+        .green { background-color: #90EE90; }
+        .beige { background-color: #F5DEB3; }
+        .red { background-color: #FFCCCB; }
+        .chart-container {
+            display: flex;
+            overflow-x: auto;
+            gap: 1rem;
+        }
+        .chart-item {
+            flex: 0 0 400px;
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="container mx-auto">
+        <h1 class="text-3xl font-bold mb-6">Selector de Items</h1>
+        
+        <div class="mb-4">
+            <input type="text" id="especificacion" placeholder="Ingrese especificación" class="p-2 border rounded mr-2">
+            <button onclick="cargarItems('especificacion')" class="bg-blue-500 text-white p-2 rounded mr-2">Buscar por Especificación</button>
+            
+            <input type="text" id="folio" placeholder="Ingrese folio" class="p-2 border rounded mr-2">
+            <button onclick="cargarItems('folio')" class="bg-green-500 text-white p-2 rounded">Buscar por Folio</button>
+        </div>
+
+        <div id="tabla-comparativa" class="overflow-x-auto mb-8"></div>
+        
+        <div id="graficos-container" class="chart-container mb-8"></div>
+
+        <div id="comentarios-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8"></div>
+
+        <div id="scatter-plot" class="w-full h-96 mb-8"></div>
+
+        <div class="mb-8">
+            <h2 class="text-2xl font-bold mb-4">Descargar por categoría</h2>
+            <button onclick="descargarItems('Aceptado')" class="bg-green-500 text-white p-2 rounded mr-2">Aceptados</button>
+            <button onclick="descargarItems('Reservado')" class="bg-yellow-500 text-white p-2 rounded mr-2">Reservados</button>
+            <button onclick="descargarItems('Rechazado')" class="bg-red-500 text-white p-2 rounded">Rechazados</button>
+        </div>
+
+        <div class="mb-8">
+            <h2 class="text-2xl font-bold mb-4">Lista de folios por categoría</h2>
+            <textarea id="folios-list" class="w-full h-48 p-2 border rounded" readonly></textarea>
+            <div class="mb-8">
+                <button onclick="descargarListaFolios()" class="bg-blue-500 text-white p-2 rounded mt-2">Descargar Lista de Folios</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+    // Agregar estas variables globales al principio del script
+    let foliosAceptados = [];
+    let foliosReservados = [];
+    let foliosRechazados = [];
+
+    function cargarItems(tipo) {
+        let datos;
+        if (tipo === 'especificacion') {
+            const especificacion = document.getElementById('especificacion').value;
+            datos = {especificacion: especificacion};
+        } else if (tipo === 'folio') {
+            const folio = document.getElementById('folio').value;
+            datos = {folio: folio};
+        }
+
+        fetch('/get_items', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(datos)
+        })
+        .then(response => response.json())
+        .then(data => {
+            crearTablaComparativa(data);
+            crearGraficos(data);
+            crearComentariosYClasificacion(data);
+            crearGraficoDispersion(data);
+            actualizarListaFolios(data);
+        });
+    }
+
+    function crearTablaComparativa(data) {
+        const tabla = document.getElementById('tabla-comparativa');
+        let html = `
+            <table class="min-w-full bg-white">
+                <thead>
+                    <tr>
+                        <th class="px-4 py-2">Folio</th>
+                        <th class="px-4 py-2">Año</th>
+                        <th class="px-4 py-2">Fase</th>
+                        <th class="px-4 py-2">Materia</th>
+                        <th class="px-4 py-2">Prueba</th>
+                        <th class="px-4 py-2">Versión</th>
+                        <th class="px-4 py-2">Orden</th>
+                        <th class="px-4 py-2">n</th>
+                        <th class="px-4 py-2">Ancla</th>
+                        <th class="px-4 py-2">Dificultad</th>
+                        <th class="px-4 py-2">Discriminación</th>
+                        <th class="px-4 py-2">a</th>
+                        <th class="px-4 py-2">b</th>
+                        <th class="px-4 py-2">Clave</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+        data.forEach(item => {
+            html += `
+                <tr>
+                    <td class="border px-4 py-2">${item.Folio}</td>
+                    <td class="border px-4 py-2">${item.Año}</td>
+                    <td class="border px-4 py-2">${item.Fase}</td>
+                    <td class="border px-4 py-2">${item.Materia}</td>
+                    <td class="border px-4 py-2">${item.Prueba}</td>
+                    <td class="border px-4 py-2">${item.Pilotaje_Version}</td>
+                    <td class="border px-4 py-2">${item.Pilotaje_Orden}</td>
+                    <td class="border px-4 py-2">${item.n}</td>
+                    <td class="border px-4 py-2">${item.Ancla}</td>
+                    <td class="border px-4 py-2 ${getColorClass('Dificultad', item.Dificultad)}">${item.Dificultad}</td>
+                    <td class="border px-4 py-2 ${getColorClass('Discriminacion', item['Discrim-SRpbis'])}">${item['Discrim-SRpbis']}</td>
+                    <td class="border px-4 py-2 ${getColorClass('a', item.a)}">${item.a}</td>
+                    <td class="border px-4 py-2 ${getColorClass('b', item.b)}">${item.b}</td>
+                    <td class="border px-4 py-2">${item.Clave}</td>
+                </tr>
+            `;
+        });
+        html += '</tbody></table>';
+        tabla.innerHTML = html;
+    }
+
+    function crearGraficos(data) {
+        const container = document.getElementById('graficos-container');
+        container.innerHTML = '';
+        data.forEach(item => {
+            const chartDiv = document.createElement('div');
+            chartDiv.id = `chart-${item.Folio}`;
+            chartDiv.className = 'chart-item';
+            container.appendChild(chartDiv);
+            cargarGrafico(item.Folio);
+        });
+    }
+
+    function crearComentariosYClasificacion(data) {
+        const container = document.getElementById('comentarios-container');
+        container.innerHTML = '';
+        data.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'bg-white p-4 rounded shadow';
+            div.innerHTML = `
+                <h3 class="text-xl font-bold mb-2">Folio: ${item.Folio}</h3>
+                <textarea id="comment-${item.Folio}" class="w-full p-2 border rounded mb-2" placeholder="Agregar comentario">${item.Comentarios || ''}</textarea>
+                <select id="category-${item.Folio}" class="p-2 border rounded mr-2">
+                    <option value="Aceptado" ${item.Categoria === 'Aceptado' ? 'selected' : ''}>Aceptado</option>
+                    <option value="Reservado" ${item.Categoria === 'Reservado' ? 'selected' : ''}>Reservado</option>
+                    <option value="Rechazado" ${item.Categoria === 'Rechazado' ? 'selected' : ''}>Rechazado</option>
+                </select>
+                <button onclick="guardarComentarioYCategoria('${item.Folio}')" class="bg-green-500 text-white p-2 rounded">Guardar</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function getColorClass(tipo, valor) {
+        valor = parseFloat(valor);
+        switch (tipo) {
+            case 'Dificultad':
+                if (valor >= 0.41 && valor <= 0.600999) return 'green';
+                if ((valor >= 0.21 && valor <= 0.409999) || (valor >= 0.61 && valor <= 0.80999)) return 'beige';
+                if ((valor >= 0 && valor <= 0.20999) || (valor >= 0.81 && valor <= 1)) return 'red';
+                break;
+            case 'Discriminacion':
+                if (valor >= 0.2 && valor <= 1) return 'green';
+                if (valor >= 0.01 && valor <= 0.1999) return 'beige';
+                if (valor >= 0 && valor <= -4) return 'red';
+                break;
+            case 'a':
+                if (valor >= 0.65 && valor <= 5) return 'green';
+                if (valor >= 0.35 && valor <= 0.6499) return 'beige';
+                if (valor >= 0 && valor <= 0.3499) return 'red';
+                break;
+            case 'b':
+                if (valor >= -0.999 && valor <= 0.999) return 'green';
+                if ((valor >= -1.999 && valor <= -1) || (valor >= 1 && valor <= 1.999)) return 'beige';
+                if ((valor >= -6 && valor <= -2) || (valor >= 2 && valor <= 6)) return 'red';
+                break;
+        }
+        return '';
+    }
+
+    function cargarGrafico(folio) {
+        fetch(`/get_quantiles`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({folios: [folio]})
+        })
+        .then(response => response.json())
+        .then(data => {
+            const quantiles = data[folio];
+            if (!quantiles) {
+                console.error(`No se encontraron datos para el folio ${folio}`);
+                return;
+            }
+            const opciones = ['A', 'B', 'C'];
+            const categorias = ['Superior', 'Medio-Superior', 'Medio-Inferior', 'Grupo-Inferior'];
+            const colores = ['#4CAF50', '#FFC107', '#FF9800', '#F44336'];
+
+            // Calcular el total y los porcentajes
+            const totales = opciones.map(opcion => 
+                categorias.reduce((sum, cat) => sum + (quantiles[opcion][cat] || 0), 0)
+            );
+            const total = totales.reduce((sum, t) => sum + t, 0);
+            const porcentajes = totales.map(t => ((t / total) * 100).toFixed(1));
+
+            const traces = categorias.map((categoria, index) => ({
+                x: opciones,
+                y: opciones.map(opcion => quantiles[opcion][categoria] || 0),
+                name: categoria,
+                type: 'bar',
+                marker: {
+                    color: colores[index]
+                },
+                hoverinfo: 'y+name'
+            }));
+
+            const layout = {
+                barmode: 'stack',
+                title: `Gráfico de cuantiles para el folio ${folio}`,
+                xaxis: {
+                    title: 'Opciones de respuesta',
+                    titlefont: { size: 12 },
+                },
+                yaxis: {
+                    title: 'Cantidad',
+                    range: [0, 500]
+                },
+                legend: {
+                    orientation: 'h',
+                    y: -0.3,
+                    x: 0.5,
+                    xanchor: 'center'
+                },
+                margin: {
+                    l: 50,
+                    r: 50,
+                    b: 100,
+                    t: 50,
+                    pad: 4
+                },
+                width: 400,
+                height: 350,
+                annotations: opciones.map((opcion, i) => ({
+                    x: opcion,
+                    y: totales[i],
+                    text: `${porcentajes[i]}%`,
+                    showarrow: false,
+                    font: {
+                        size: 12,
+                        color: 'black'
+                    },
+                    yanchor: 'bottom',
+                    yshift: 2
+                }))
+            };
+
+            const config = {
+                displayModeBar: true,
+                modeBarButtonsToRemove: ['zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d', 'resetScale2d'],
+                displaylogo: false,
+                toImageButtonOptions: {
+                    format: 'png',
+                    filename: `grafico_cuantiles_${folio}`,
+                    height: 350,
+                    width: 400,
+                    scale: 2
+                }
+            };
+
+            Plotly.newPlot(`chart-${folio}`, traces, layout, config);
+        })
+        .catch(error => {
+            console.error('Error al cargar el gráfico:', error);
+        });
+    }
+
+    function guardarComentarioYCategoria(folio) {
+        const comentario = document.getElementById(`comment-${folio}`).value;
+        const categoria = document.getElementById(`category-${folio}`).value;
+        fetch('/save_comment', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({folio: folio, comment: comentario})
+        })
+        .then(response => response.json())
+        .then(() => {
+            return fetch('/update_category', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({folio: folio, category: categoria})
+            });
+        })
+        .then(response => response.json())
+        .then(() => {
+            alert('Comentario y categoría guardados exitosamente');
+            actualizarCategoria(folio, categoria);
+            cargarFoliosCategorizados(); // Actualizar la lista completa de folios
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al guardar el comentario y la categoría');
+        });
+    }
+
+    function actualizarCategoria(folio, nuevaCategoria) {
+        // Remover el folio de todas las categorías
+        foliosAceptados = foliosAceptados.filter(f => f !== folio);
+        foliosReservados = foliosReservados.filter(f => f !== folio);
+        foliosRechazados = foliosRechazados.filter(f => f !== folio);
+
+        // Agregar el folio a la nueva categoría
+        switch (nuevaCategoria) {
+            case 'Aceptado':
+                foliosAceptados.push(folio);
+                break;
+            case 'Reservado':
+                foliosReservados.push(folio);
+                break;
+            case 'Rechazado':
+                foliosRechazados.push(folio);
+                break;
+        }
+
+        // Actualizar la lista de folios
+        actualizarListaFolios([]);
+    }
+
+    function descargarItems(categoria) {
+        fetch('/download_category', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({category: categoria})
+        })
+        .then(response => response.blob())
+        .then(blob => {
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = `items_${categoria}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Error al descargar los items');
+        });
+    }
+
+    function crearGraficoDispersion(data) {
+        const a_valores = data.map(item => parseFloat(item.a));
+        const b_valores = data.map(item => parseFloat(item.b));
+        const folios = data.map(item => item.Folio);
+
+        const trace = {
+            x: a_valores,
+            y: b_valores,
+            mode: 'markers',
+            type: 'scatter',
+            text: folios,
+            hoverinfo: 'text',
+            marker: {
+                size: 10,
+                color: a_valores.map((a, i) => getColor('a', a, 'b', b_valores[i])),
+                line: {
+                    color: 'black',
+                    width: 1
+                }
+            }
+        };
+
+        const layout = {
+            title: 'Parámetro a vs Parámetro b',
+            xaxis: {
+                title: 'Parámetro a (Discriminación)',
+                range: [0, 3]
+            },
+            yaxis: {
+                title: 'Parámetro b (Dificultad)',
+                range: [-4, 4]
+            },
+            shapes: [
+                // Fondo rojo
+                {
+                    type: 'rect',
+                    xref: 'x',
+                    yref: 'y',
+                    x0: 0,
+                    y0: -4,
+                    x1: 3,
+                    y1: 4,
+                    fillcolor: 'rgba(255, 0, 0, 0.1)',
+                    line: {width: 0}
+                },
+                // Fondo amarillo
+                {
+                    type: 'rect',
+                    xref: 'x',
+                    yref: 'y',
+                    x0: 0.35,
+                    y0: -1.999,
+                    x1: 3,
+                    y1: 1.999,
+                    fillcolor: 'rgba(255, 255, 0, 0.1)',
+                    line: {width: 0}
+                },
+                // Fondo verde
+                {
+                    type: 'rect',
+                    xref: 'x',
+                    yref: 'y',
+                    x0: 0.65,
+                    y0: -0.999,
+                    x1: 3,
+                    y1: 0.999,
+                    fillcolor: 'rgba(0, 255, 0, 0.1)',
+                    line: {width: 0}
+                }
+            ]
+        };
+
+        const config = {
+            displayModeBar: true,
+            modeBarButtonsToRemove: ['zoom2d', 'pan2d', 'select2d', 'lasso2d', 'zoomIn2d', 'zoomOut2d', 'autoScale2d', 'resetScale2d'],
+            displaylogo: false,
+            toImageButtonOptions: {
+                format: 'png',
+                filename: 'grafico_dispersion',
+                height: 500,
+                width: 700,
+                scale: 2
+            }
+        };
+
+        Plotly.newPlot('scatter-plot', [trace], layout, config);
+    }
+
+    function getColor(tipoA, valorA, tipoB, valorB) {
+        const claseA = getColorClass(tipoA, valorA);
+        const claseB = getColorClass(tipoB, valorB);
+        if (claseA === 'green' && claseB === 'green') return '#90EE90';
+        if (claseA === 'red' || claseB === 'red') return '#FFCCCB';
+        return '#F5DEB3';
+    }
+
+    function actualizarListaFolios(data) {
+        // Filtrar los folios que ya están en las listas globales
+        const foliosExistentes = new Set([...foliosAceptados, ...foliosReservados, ...foliosRechazados]);
+        data.forEach(item => {
+            if (!foliosExistentes.has(item.Folio)) {
+                switch (item.Categoria) {
+                    case 'Aceptado':
+                        foliosAceptados.push(item.Folio);
+                        break;
+                    case 'Reservado':
+                        foliosReservados.push(item.Folio);
+                        break;
+                    case 'Rechazado':
+                        foliosRechazados.push(item.Folio);
+                        break;
+                }
+            }
+        });
+
+        const listaFolios = `Aceptados:\n${foliosAceptados.join(', ')}\n\nReservados:\n${foliosReservados.join(', ')}\n\nRechazados:\n${foliosRechazados.join(', ')}`;
+        document.getElementById('folios-list').value = listaFolios;
+    }
+
+    function descargarListaFolios() {
+        const contenido = document.getElementById('folios-list').value;
+        const blob = new Blob([contenido], { type: 'text/plain' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.href = url;
+        a.download = 'lista_folios_categorizados.txt';
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    }
+
+    function cargarFoliosCategorizados() {
+        fetch('/get_categorized_folios')
+        .then(response => response.json())
+        .then(data => {
+            foliosAceptados = data.aceptados || [];
+            foliosReservados = data.reservados || [];
+            foliosRechazados = data.rechazados || [];
+            actualizarListaFolios([]);
+        })
+        .catch(error => {
+            console.error('Error al cargar folios categorizados:', error);
+        });
+    }
+
+    // Llamar a esta función cuando se carga la página
+    window.onload = function() {
+        cargarFoliosCategorizados();
+    };
+    </script>
+</body>
+</html>
